@@ -87,6 +87,13 @@ void main() {
       for (final p in ['Setup', 'Authors', 'Import', 'Assign', 'Duplicates', 'Conflicts', 'Agreement', 'PRISMA', 'Guide', 'References', 'Overview', 'Screen']) {
         await open(p);
         expect(t.takeException(), null, reason: p);
+        // Nothing the user must press may sit past the screen edge.
+        for (final b in [find.byTooltip('Close review'), find.bySubtype<ButtonStyleButton>()]) {
+          for (final e in b.evaluate()) {
+            final r = t.getRect(find.byElementPredicate((x) => x == e));
+            expect(r.left >= 0 && r.right <= size.width, true, reason: '$p: $r');
+          }
+        }
       }
       final before = s.project.decidedCount(ta, s.me);
       final target = s.project.queue(ta, s.me)[1];
