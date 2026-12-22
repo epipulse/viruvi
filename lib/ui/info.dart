@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../core/stats.dart';
 import '../store.dart';
 import 'common.dart';
+import 'connect.dart';
 
 class Overview extends StatelessWidget {
   final Store s;
@@ -18,11 +19,13 @@ class Overview extends StatelessWidget {
     String left(String stage) => '${p.queue(stage, s.me).length} waiting for you, '
         '${p.assignedCount(stage, s.me)} assigned to you';
     return PageBody(p.name, p.question.isEmpty ? 'No review question entered yet.' : p.question, [
-      if (s.isAdmin && p.records.isEmpty)
-        Card(child: ListTile(leading: const Icon(Icons.arrow_forward), title: const Text('Next: import your search results'), onTap: () => go('Import'))),
-      if (s.isAdmin && p.records.isNotEmpty && p.stages[ta]!.assigned.isEmpty)
+      if (s.isAdmin && p.records.isEmpty && p.startAt != 'meta')
+        Card(child: ListTile(leading: const Icon(Icons.arrow_forward), title: Text(p.startAt == 'full' ? 'Next: import your search results' : 'Next: import your studies'), onTap: () => go('Import'))),
+      if (s.isAdmin && p.startAt == 'full' && p.records.isNotEmpty && p.stages[ta]!.assigned.isEmpty)
         Card(child: ListTile(leading: const Icon(Icons.arrow_forward), title: const Text('Next: check duplicates, then assign articles'), onTap: () => go('Duplicates'))),
-      for (final st in [ta, ft])
+      if (p.startAt == 'meta')
+        Card(child: ListTile(leading: const Icon(Icons.arrow_forward), title: const Text('Go to the meta-analysis'), onTap: () => go('Analysis'))),
+      if (p.startAt != 'meta') for (final st in [if (p.startAt == 'full') ta, if (p.startAt != 'inc') ft])
         Card(
           child: ListTile(
             title: Text(stageName[st]!),
@@ -37,32 +40,14 @@ class Overview extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 16),
-      Text('Share with your co-authors', style: Theme.of(context).textTheme.titleMedium),
-      const Text('Save a share file to a shared Drive folder. When a co-author sends theirs back, combine it here. Nothing is overwritten. '
-          'The file contains every vote, so opening it outside the app would reveal them.'),
-      const SizedBox(height: 8),
-      Wrap(spacing: 12, runSpacing: 12, children: [
-        OutlinedButton.icon(
-            onPressed: () => saveText(context, '${p.name.replaceAll(RegExp(r'[^\w -]'), '')} - ${s.author!.name}.srma', s.shareText()),
-            icon: const Icon(Icons.ios_share), label: const Text('Save share file')),
-        OutlinedButton.icon(
-            onPressed: () async {
-              final f = await pickText();
-              if (f == null) return;
-              String m;
-              try {
-                m = '${await s.receive(f.text)} new changes added.';
-              } catch (e) {
-                m = e is FormatException ? e.message : '$e';
-              }
-              if (context.mounted) say(context, m);
-            },
-            icon: const Icon(Icons.merge), label: const Text('Combine a share file')),
-        if (s.isAdmin)
-          OutlinedButton.icon(
-              onPressed: () => saveText(context, 'decisions.csv', decisionsCsv(p)),
-              icon: const Icon(Icons.table_view), label: const Text('Export all decisions (CSV)')),
-      ]),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.sync),
+          title: Text(s.cloud.lastSync == null ? 'Work with co-authors' : 'Last synced ${when(s.cloud.lastSync!)}'),
+          subtitle: Text(s.cloud.status.isEmpty ? 'Google Sheet, Wi-Fi or a share file' : s.cloud.status),
+          trailing: OutlinedButton(onPressed: () => go('Share'), child: const Text('Share')),
+        ),
+      ),
     ]);
   }
 }
@@ -118,6 +103,7 @@ class PrismaPage extends StatelessWidget {
     final inc = [for (final id in p.pool(ft)) if (p.status(ft, id) == Status.include) id];
     return PageBody('PRISMA flow diagram', 'Counts come from your records and update as you work.', [
       if (!c.finished) const Card(child: ListTile(leading: Icon(Icons.hourglass_empty), title: Text('Screening is not finished, so these numbers will change.'))),
+      if (p.startedLate) const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('Some studies were screened outside Viruvi, so this diagram does not show the whole selection.'))),
       if (c.other > 0)
         const Card(child: ListTile(leading: Icon(Icons.info_outline), title: Text('You have records from other sources. PRISMA also offers a template that shows these in a separate column.'))),
       Wrap(spacing: 12, runSpacing: 12, children: [

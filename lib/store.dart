@@ -4,6 +4,7 @@ import 'core/models.dart';
 import 'core/project.dart';
 import 'io/disk.dart';
 import 'io/disk_api.dart';
+import 'sync.dart';
 
 const appName = 'Viruvi';
 const appTagline = 'Systematic Review Manager';
@@ -13,6 +14,23 @@ const publisher = 'Epinava', publisherUrl = 'https://epinava.org';
 class Store extends ChangeNotifier {
   final DiskApi disk;
   Store([DiskApi? d]) : disk = d ?? Disk();
+  late final Cloud cloud = Cloud(this);
+
+  /// Settings for this device only.
+  Map<String, dynamic> prefs = {};
+  Future<void> init() async {
+    prefs = await disk.settings();
+    await refresh();
+  }
+
+  Future<void> savePrefs() => disk.saveSettings(prefs);
+  void _remember() {
+    if (me.isEmpty || openId == null) return;
+    (prefs['me'] ??= <String, dynamic>{})[openId!] = me;
+    savePrefs().ignore();
+  }
+
+  void changed() => notifyListeners();
 
   List<({String id, String name, int records})> reviews = [];
   String? openId;
@@ -48,15 +66,16 @@ class Store extends ChangeNotifier {
   }
 
   Future<void> create(String name, String question, String authorName,
-      String email) async {
+      String email, {String startAt = 'full'}) async {
     openId = newId();
     me = newId();
     project = Project();
-    send('project', {'name': name, 'question': question});
+    send('project', {'name': name, 'question': question, 'startAt': startAt});
     send('author', {
       'id': me, 'name': authorName, 'email': email,
       'roles': ['admin', 'reviewer'],
     });
+    _remember();
     await _writes;
     await refresh();
   }
@@ -64,12 +83,17 @@ class Store extends ChangeNotifier {
   Future<void> open(String id) async {
     project = Project.from(decodeLines(await disk.read(id)));
     openId = id;
-    // With more than one author the user says who they are.
-    me = project.activeAuthors.length == 1 ? project.activeAuthors.first.id : '';
+    // With more than one author the user says who they are, once per device.
+    final last = prefs['me']?[id];
+    me = project.activeAuthors.length == 1
+        ? project.activeAuthors.first.id
+        : project.activeAuthors.any((a) => a.id == last) ? last : '';
     notifyListeners();
+    cloud.opened();
   }
 
   void close() {
+    cloud.closed();
     openId = null;
     me = '';
     project = Project();
@@ -78,6 +102,7 @@ class Store extends ChangeNotifier {
 
   void setMe(String id) {
     me = id;
+    _remember();
     notifyListeners();
   }
 
@@ -88,6 +113,7 @@ class Store extends ChangeNotifier {
     project.add(e);
     _save('${e.encode()}\n');
     notifyListeners();
+    cloud.soon();
   }
 
   void _save(String text) {
@@ -119,16 +145,24 @@ class Store extends ChangeNotifier {
     } else if (openId != id) {
       throw const FormatException('This file belongs to a different review.');
     }
+    final n = await absorb(id, evs);
+    notifyListeners();
+    cloud.opened();
+    return n;
+  }
+
+  /// Adds changes that came from other people, if [id] is still open.
+  Future<int> absorb(String id, Iterable<Ev> evs) async {
+    if (openId != id) return 0;
     final fresh = [
       for (final e in evs)
         if (!project.events.containsKey(e.id)) e
     ];
-    if (fresh.isNotEmpty) {
-      project.merge(fresh);
-      _save('${fresh.map((e) => e.encode()).join('\n')}\n');
-      await _writes;
-    }
+    if (fresh.isEmpty) return 0;
+    project.merge(fresh);
+    _save('${fresh.map((e) => e.encode()).join('\n')}\n');
     notifyListeners();
+    await _writes;
     return fresh.length;
   }
 }

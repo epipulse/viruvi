@@ -170,6 +170,7 @@ class ImportPage extends StatefulWidget {
 
 class _ImportPageState extends State<ImportPage> {
   String source = 'PubMed', kind = 'database';
+  late String start = const {'ft', 'inc'}.contains(widget.s.project.startAt) ? widget.s.project.startAt : '';
   final custom = TextEditingController(), query = TextEditingController();
   late final date = TextEditingController(text: DateTime.now().toString().substring(0, 10));
 
@@ -200,7 +201,7 @@ class _ImportPageState extends State<ImportPage> {
         ..batch = b;
     }
     widget.s.send('import', {
-      'id': b, 'source': src, 'kind': kind, 'date': date.text.trim(), 'query': query.text.trim(), 'file': f.name,
+      'id': b, 'source': src, 'kind': kind, 'date': date.text.trim(), 'query': query.text.trim(), 'file': f.name, if (start.isNotEmpty) 'start': start,
       'records': [for (final x in r.records) x.toJson()],
     });
     query.clear();
@@ -231,6 +232,14 @@ class _ImportPageState extends State<ImportPage> {
                 DropdownMenuEntry(value: 'other', label: 'Other source'),
               ],
               onSelected: (v) => kind = v!),
+          DropdownMenu<String>(
+              label: const Text('These articles are'), initialSelection: start, width: 260,
+              dropdownMenuEntries: const [
+                DropdownMenuEntry(value: '', label: 'Not screened yet'),
+                DropdownMenuEntry(value: 'ft', label: 'Ready for full-text screening'),
+                DropdownMenuEntry(value: 'inc', label: 'Already included'),
+              ],
+              onSelected: (v) => start = v!),
           SizedBox(width: 200, child: TextField(controller: date, decoration: const InputDecoration(labelText: 'Search date'))),
           if (source == 'Other') SizedBox(width: 220, child: TextField(controller: custom, decoration: const InputDecoration(labelText: 'Source name'))),
         ]),

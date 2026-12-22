@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="logo.svg"><title>Viruvi: Systematic Review Manager</title>
-<meta name="description" content="A free app for screening articles in systematic reviews, with your data kept in your own hands.">
+<meta name="description" content="A free app for systematic reviews and meta-analysis, with your data kept in your own hands.">
 <style>
 :root{--ink:#0b2f2a;--accent:#0e6b61;--soft:#e3f1ec;--bg:#fff}
 @media(prefers-color-scheme:dark){:root{--ink:#e3f1ec;--accent:#7cc9ba;--soft:#143a34;--bg:#0b1f1c}}
@@ -17,23 +17,24 @@ kbd{background:var(--soft);padding:2px 8px;border-radius:4px}
 </head>
 <body><main>
 <img src="logo.svg" alt="" width="88" height="88"><h1>Viruvi</h1>
-<p>A free app that takes a review team from search results to a PRISMA 2020 flow diagram.</p>
+<p>A free app that takes a review team from the protocol to the final report.</p>
 <p class="go"><a href="REPO_URL/releases/latest">Download for Windows or Android</a><a href="demo/">Try the demo</a></p>
 <p>The demo uses made-up articles and saves nothing.</p>
 <h2>What it does today</h2>
 <ul>
-<li>Imports RIS, PubMed NBIB, BibTeX, CSV and EndNote XML files, one per database</li>
-<li>Finds duplicates and keeps every source for the PRISMA counts</li>
-<li>Assigns articles to people or pairs of teams, with votes hidden until all are in</li>
-<li>Screens titles, abstracts and full texts by keyboard or swipe</li>
-<li>Sends conflicts to the resolvers you choose, and reports kappa</li>
-<li>Draws the PRISMA 2020 flow diagram from your real numbers</li>
+<li>Protocol writing, ready to paste into PROSPERO or OSF</li>
+<li>Search builder for PubMed, Ovid, Embase, CENTRAL, Scopus and Web of Science</li>
+<li>Import from any database, with duplicate checking</li>
+<li>Blind screening by keyboard or swipe, for people or teams</li>
+<li>Conflict resolution, kappa and a performance page for the admin</li>
+<li>Double data extraction, with RoB 2, ROBINS-I, Newcastle-Ottawa and QUADAS-2</li>
+<li>Meta-analysis with forest and funnel plots you can customise, on its own if you like</li>
+<li>GRADE, the PRISMA 2020 flow diagram and checklist, and a full report</li>
+<li>Optional AI suggestions from your own Gemini key or Ollama. AI never counts as a reviewer.</li>
 </ul>
 <h2>Screening keys</h2>
 <p><kbd>I</kbd> include &nbsp; <kbd>E</kbd> exclude &nbsp; <kbd>M</kbd> maybe &nbsp; <kbd>U</kbd> undo &nbsp; <kbd>L</kbd> label &nbsp; <kbd>N</kbd> note</p>
-<h2>Still to come</h2>
-<p>Gmail sign-in with Google Drive and Sheets, AI suggestions with your own Gemini key or Ollama, protocol and search tools, data extraction, risk of bias and meta-analysis.</p>
 <h2>Your data</h2>
-<p>There is no Viruvi server. Reviews are stored on your device, and you choose when to share a file with your co-authors. <a href="privacy.html">Privacy</a></p>
+<p>There is no Viruvi server. Share a review through your own Google Drive, over Wi-Fi from your PC, or as a file. <a href="privacy.html">Privacy</a></p>
 <p>Source code and help: <a href="REPO_URL">GitHub</a>. Published by <a href="https://epinava.org">Epinava</a>.</p>
 </main></body></html>

@@ -27,7 +27,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', cache: true }
-      - run: flutter build windows --release
+      - name: Build app
+        shell: bash
+        env:
+          CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+        run: |
+          if [ -z "$CLIENT_SECRET" ]; then echo "::warning::GOOGLE_DESKTOP_CLIENT_SECRET is missing, so this build has no Google sign-in."; fi
+          printf '{"GOOGLE_DESKTOP_CLIENT_SECRET":"%s"}' "$(printf %s "$CLIENT_SECRET" | tr -d '[:space:]')" > "$RUNNER_TEMP/defines.json"
+          flutter build windows --release --dart-define-from-file="$(cygpath -m "$RUNNER_TEMP/defines.json")"
       - name: Build installer
         shell: pwsh
         run: |

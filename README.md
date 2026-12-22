@@ -4,26 +4,34 @@
 
 Systematic Review Manager for Windows and Android, with every feature on both and swipe screening on touch, published by [Epinava](https://epinava.org).
 
-Viruvi takes a review team from search results to a PRISMA 2020 flow diagram. There is no Viruvi server: reviews are stored on each author's device and shared as files.
+Viruvi takes a review team from the protocol to the final report. There is no Viruvi server.
 
-## What works now
+## What it does
 
 | Step | Details |
 |---|---|
-| Import | RIS, PubMed NBIB, BibTeX, CSV, EndNote XML; source, date and full search text for each file |
+| Plan | Protocol sections for PROSPERO or OSF; search builder for six databases with PubMed counts |
+| Import | RIS, PubMed NBIB, BibTeX, CSV, EndNote XML; start at screening, full text, extraction or meta-analysis |
 | Duplicates | DOI, PMID and title matching; side-by-side check; undo |
-| Authors and assignment | Roles, teams, random sharing, workload shares, team pairing, open pool |
-| Screening | Title and abstract, then full text; keyboard and swipe; labels, notes, highlights |
-| Conflicts and agreement | Chosen resolvers, percent agreement, Cohen's kappa, batch sign-off |
-| Output | PRISMA 2020 flow diagram (SVG), all decisions (CSV), included studies (RIS) |
+| Team | Roles, teams, random sharing, team pairing, open pool; performance page for admins |
+| Screening | Title and abstract, then full text; keyboard and swipe; labels, notes, PDFs |
+| Conflicts and agreement | Chosen resolvers, Cohen's kappa, batch sign-off |
+| Extraction | Editable form, double extraction, RoB 2, ROBINS-I, Newcastle-Ottawa, QUADAS-2 |
+| Meta-analysis | RR, OR, RD, MD, SMD, proportions, ratios with CI; fixed, Mantel-Haenszel, DerSimonian-Laird, REML, Hartung-Knapp; subgroups; Egger; customisable plots; R script |
+| Report | GRADE, PRISMA 2020 diagram and checklist, full HTML report |
+| AI | Your own Gemini key or Ollama; suggestions only, never a vote |
 
-Not built yet: Google sign-in, Drive and Sheets sync, AI, protocol and search tools, data extraction, risk of bias, meta-analysis.
+## How decisions are shared
 
-**Known limits:** until Google sign-in is added, authors choose their own name from a list, so identity is not checked. Votes are hidden inside the app, but a share file is not encrypted.
+- **Google Sheet:** the review lives in the admin's Drive. Each change is one row in the Log tab, and each stage has a readable tab with one row per article.
+- **Wi-Fi:** phones connect to the Windows app with a pairing code. Traffic is encrypted.
+- **Share file:** works anywhere, but is not encrypted.
+
+**Known limits:** votes in the Sheet are scrambled, not strongly encrypted, so a determined co-author could read them. An author with edit access could also change the Sheet by hand. Statistics are tested against R's `metafor`; repeat important results with the R script before publishing.
 
 ## Release a version
 
-1. Add the Android signing key once: **Settings > Secrets and variables > Actions**, with `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Keep your own backup of the key. Without it you cannot update the app on people's phones.
+1. Add the Android signing key once: **Settings > Secrets and variables > Actions**, with `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` and `ANDROID_KEY_ALIAS`. Add `GOOGLE_DESKTOP_CLIENT_SECRET` for Google sign-in on Windows. Keep your own backup of the key. Without it you cannot update the app on people's phones.
 2. Push a tag such as `v0.1.0`. GitHub builds the Windows installer and Android APK and adds them to Releases.
 
 To publish the website and demo, set **Settings > Pages > Source** to **GitHub Actions** once.

@@ -6,23 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:viruvi/core/guide.dart';
 import 'package:viruvi/core/models.dart';
 import 'package:viruvi/io/disk_io.dart' as io;
-import 'package:viruvi/io/disk_api.dart';
+import 'package:viruvi/io/disk_web.dart' as mem;
 import 'package:viruvi/main.dart';
 import 'package:viruvi/store.dart';
 import 'package:viruvi/ui/common.dart';
 
 /// Keeps files in memory so widget tests do not wait for the disk.
-class MemDisk implements DiskApi {
-  final f = <String, String>{};
-  @override
-  Future<List<String>> list() async => f.keys.toList();
-  @override
-  Future<String> read(String id) async => f[id]!;
-  @override
-  Future<void> append(String id, String t) async => f[id] = (f[id] ?? '') + t;
-  @override
-  Future<void> delete(String id) async => f.remove(id);
-}
+class MemDisk extends mem.Disk {}
 
 void main() {
   setUpAll(() async {
@@ -80,11 +70,18 @@ void main() {
           await t.tap(find.byTooltip('Open navigation menu'));
           await t.pumpAndSettle();
         }
-        await t.tap(find.descendant(of: find.byKey(const Key('nav')), matching: find.text(page)));
+        final nav = find.byKey(const Key('nav'));
+        final item = find.descendant(of: nav, matching: find.widgetWithText(ListTile, page));
+        final list = find.descendant(of: nav, matching: find.byType(Scrollable)).first;
+        t.state<ScrollableState>(list).position.jumpTo(0);
+        await t.pumpAndSettle();
+        await t.scrollUntilVisible(item, 120, scrollable: list);
+        await t.pumpAndSettle();
+        await t.tap(item);
         await t.pumpAndSettle();
       }
 
-      for (final p in ['Setup', 'Authors', 'Import', 'Assign', 'Duplicates', 'Conflicts', 'Agreement', 'PRISMA', 'Guide', 'References', 'Overview', 'Screen']) {
+      for (final p in ['Setup', 'Protocol', 'Search', 'Authors', 'Share', 'Import', 'Assign', 'Duplicates', 'Conflicts', 'AI', 'Performance', 'Agreement', 'PRISMA', 'Extract', 'Analysis', 'Certainty', 'Report', 'Guide', 'References', 'Overview', 'Screen']) {
         await open(p);
         expect(t.takeException(), null, reason: p);
         // Nothing the user must press may sit past the screen edge.
@@ -104,6 +101,51 @@ void main() {
       await t.pumpAndSettle();
       expect(s.project.decidedCount(ta, s.me), before + 2);
       expect(s.project.stages[ta]!.decisions[target]![s.me]!.value, 'exclude');
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  for (final w in [1280.0, 390.0]) {
+    testWidgets('meta-analysis only, ${w.toInt()} wide', (t) async {
+      debugDefaultTargetPlatformOverride = w > 800 ? TargetPlatform.windows : TargetPlatform.android;
+      t.view.physicalSize = Size(w, 900);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final s = Store(MemDisk());
+      await t.pumpWidget(ViruviApp(s));
+      await t.runAsync(() => s.create('MA', '', 'Ann', '', startAt: 'meta'));
+      await t.pumpAndSettle();
+      expect(find.text('Add an outcome to begin.'), findsOneWidget);
+      await t.tap(find.text('Add outcome'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).first, 'Death');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      for (final (n, v) in [('Kumar et al.', ['4', '100', '9', '100']), ('Devi et al.', ['12', '150', '20', '148'])]) {
+        await t.tap(find.text('Add study data'));
+        await t.pumpAndSettle();
+        final f = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+        await t.enterText(f.at(0), n);
+        await t.enterText(f.at(3), 'x'); // a mistake is caught
+        await t.tap(find.text('Save'));
+        await t.pumpAndSettle();
+        expect(find.text('Enter a number in every box.'), findsOneWidget);
+        for (var i = 0; i < 4; i++) {
+          await t.enterText(f.at(3 + i), v[i]);
+        }
+        await t.ensureVisible(find.text('Save'));
+        await t.tap(find.text('Save'));
+        await t.pumpAndSettle();
+      }
+      expect(find.textContaining('2 studies'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('Customise'), 150, scrollable: find.descendant(of: find.byType(PageBody), matching: find.byType(Scrollable)).first);
+      await t.tap(find.text('Customise'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), null);
+      await t.scrollUntilVisible(find.text('Funnel plot'), -150, scrollable: find.descendant(of: find.byType(PageBody), matching: find.byType(Scrollable)).first);
+      await t.tap(find.text('Funnel plot'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), null);
       debugDefaultTargetPlatformOverride = null;
     });
   }

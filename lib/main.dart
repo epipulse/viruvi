@@ -7,7 +7,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Refs.load();
   final store = Store();
-  await store.refresh();
+  await store.init();
   runApp(ViruviApp(store));
 }
 

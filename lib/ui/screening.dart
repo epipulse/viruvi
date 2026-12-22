@@ -1,11 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../core/dedup.dart';
 import '../core/models.dart';
 import '../core/project.dart';
 import '../store.dart';
 import 'common.dart';
+import 'extract.dart';
 
 class ScreenPage extends StatefulWidget {
   final Store s;
@@ -225,7 +225,8 @@ class _ScreenPageState extends State<ScreenPage> {
                   Chip(avatar: const Icon(Icons.lock_outline, size: 16), label: Text(l)),
                 if (note.isNotEmpty) Chip(avatar: const Icon(Icons.notes, size: 16), label: Text(note)),
               ]),
-              if (stage == ft) fullTextTools(id, r),
+              if (stage == ft) fullTextTools(id),
+              if (p.aiMode == 'before') AiCard(p.ai[stage]![id]),
             ]),
           ),
         ),
@@ -233,24 +234,8 @@ class _ScreenPageState extends State<ScreenPage> {
     );
   }
 
-  Widget fullTextTools(String id, Rec r) => Wrap(spacing: 8, runSpacing: 8, children: [
-        OutlinedButton(
-            onPressed: () async {
-              final t = await askText(context, 'Link to the PDF', initial: p.pdf[id] ?? '', label: 'Google Drive or web link');
-              if (t != null && t.isNotEmpty) s.send('pdf', {'rid': id, 'path': t});
-            },
-            child: Text(p.pdf[id] == null ? 'Add PDF link' : 'Change PDF link')),
-        if (p.pdf[id] != null || r.doi.isNotEmpty)
-          OutlinedButton(
-              onPressed: () {
-                final u = Uri.tryParse(p.pdf[id] ?? 'https://doi.org/${r.doi}');
-                if (u == null || !{'http', 'https'}.contains(u.scheme)) {
-                  say(context, 'That link is not a web address.');
-                } else {
-                  launchUrl(u, mode: LaunchMode.externalApplication);
-                }
-              },
-              child: Text(p.pdf[id] == null ? 'Open DOI page' : 'Open PDF')),
+  Widget fullTextTools(String id) => Wrap(spacing: 8, runSpacing: 8, children: [
+        PdfButtons(s, id),
         OutlinedButton(
             onPressed: () => s.send('retrieval', {'rid': id, 'ok': false}),
             child: const Text('Not retrieved')),
@@ -293,6 +278,20 @@ class _ScreenPageState extends State<ScreenPage> {
           ),
         ),
       );
+}
+
+/// An AI suggestion, always marked as one.
+class AiCard extends StatelessWidget {
+  final AiNote? a;
+  const AiCard(this.a, {super.key});
+  @override
+  Widget build(BuildContext context) => a == null
+      ? const SizedBox.shrink()
+      : Card(
+          child: ListTile(
+              leading: const Icon(Icons.auto_awesome),
+              title: Text('AI suggests: ${a!.value}'),
+              subtitle: Text('${a!.reason}\n${a!.model}. This is not a vote and can be wrong.')));
 }
 
 class ConflictsPage extends StatefulWidget {
@@ -358,6 +357,7 @@ class _ConflictsPageState extends State<ConflictsPage> {
             children: [
               RecordView(p.unique[id]!, sources: p.sourcesOf(id), good: p.highlightInclude, bad: p.highlightExclude),
               const SizedBox(height: 12),
+              if (p.aiMode != 'off') AiCard(p.ai[stage]![id]),
               if (p.canResolve(stage, id, s.me))
                 Wrap(spacing: 8, children: [
                   FilledButton(onPressed: () => settle(id, 'include'), child: const Text('Final: include')),

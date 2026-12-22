@@ -93,6 +93,13 @@ class Decision {
   Decision(this.by, this.value, this.reason, this.note, this.ts);
 }
 
+/// A suggestion from an AI model. It is never counted as a vote.
+class AiNote {
+  final String value, reason, model;
+  final int ts;
+  AiNote(this.value, this.reason, this.model, this.ts);
+}
+
 enum Status { unassigned, pending, conflict, include, exclude }
 
 class StageState {

@@ -1,3 +1,4 @@
+import 'forms.dart';
 import 'models.dart';
 
 /// Current state of a review, rebuilt from its events.
@@ -19,6 +20,24 @@ class Project {
   final notRetrieved = <String>{};
   final pdf = <String, String>{};
   final study = <String, String>{}; // report -> main report of the study
+
+  // Later steps
+  final docs = <String, Map<String, String>>{}; // protocol, search, grade
+  List<FormItem> form = [...defaultForm];
+  final outcomes = <String, Outcome>{};
+  int extractors = 2;
+  final extracts = <String, Map<String, Map<String, String>>>{};
+  final extractDone = <String, Set<String>>{};
+
+  /// Studies typed in for a review that starts at the meta-analysis.
+  final manual = <String, Rec>{};
+  final manualVals = <String, Map<String, String>>{};
+  final _start = <String, String>{}; // batch -> 'ft' or 'inc' if not screened here
+  final settled = <String, Map<String, String>>{};
+  final ai = {ta: <String, AiNote>{}, ft: <String, AiNote>{}};
+  String aiMode = 'conflicts'; // off | before | conflicts
+  String sheetId = '', folderId = '';
+  String startAt = 'full'; // full | ft | inc | meta
 
   Project();
   factory Project.from(Iterable<Ev> evs) => Project()..merge(evs);
@@ -59,9 +78,15 @@ class Project {
     highlightInclude = [];
     highlightExclude = [];
     for (final m in <Map>[authors, batches, records, parent, labels,
-        privateLabels, pdf, study]) {
+        privateLabels, pdf, study, docs, outcomes, extracts, extractDone,
+        settled, ai[ta]!, ai[ft]!, manual, manualVals, _start]) {
       m.clear();
     }
+    form = [...defaultForm];
+    extractors = 2;
+    aiMode = 'conflicts';
+    sheetId = folderId = '';
+    startAt = 'full';
     notDup.clear();
     notRetrieved.clear();
     stages[ta] = StageState();
@@ -80,7 +105,8 @@ class Project {
   void _apply(Ev e) {
     final d = e.data;
     const adminOnly = {'project', 'author', 'import', 'assign', 'unassign',
-        'resolvers', 'dup.mark', 'dup.clear', 'dup.no'};
+        'resolvers', 'dup.mark', 'dup.clear', 'dup.no', 'doc', 'form', 'outcome', 'ai',
+        'drive', 'reopen', 'manual'};
     // The first author bootstraps the project; afterwards roles are enforced.
     if (adminOnly.contains(e.type) && authors.isNotEmpty && !_isAdmin(e.actor)) {
       return;
@@ -91,6 +117,9 @@ class Project {
         question = d['question'] ?? question;
         criteria = d['criteria'] ?? criteria;
         reviewers = d['reviewers'] ?? reviewers;
+        extractors = d['extractors'] ?? extractors;
+        aiMode = d['aiMode'] ?? aiMode;
+        startAt = d['startAt'] ?? startAt;
         if (d['reasons'] != null) reasons = List<String>.from(d['reasons']);
         if (d['hiInc'] != null) highlightInclude = List<String>.from(d['hiInc']);
         if (d['hiExc'] != null) highlightExclude = List<String>.from(d['hiExc']);
@@ -105,6 +134,7 @@ class Project {
         final b = Batch(d['id'], d['source'], d['kind'], d['date'] ?? '',
             d['query'] ?? '', d['file'] ?? '', (d['records'] as List).length);
         batches[b.id] = b;
+        if (d['start'] != null) _start[b.id] = d['start'];
         for (final r in d['records']) {
           final rec = Rec.fromJson(Map<String, dynamic>.from(r));
           records[rec.id] = rec;
@@ -181,7 +211,96 @@ class Project {
         main == null || main == d['rid']
             ? study.remove(d['rid'])
             : study[d['rid']] = main;
+      case 'doc':
+        _put(docs.putIfAbsent(d['doc'], () => {}), d['vals']);
+      case 'form':
+        form = [for (final f in d['fields']) FormItem.fromJson(f)];
+      case 'outcome':
+        d['off'] == true
+            ? outcomes.remove(d['id'])
+            : outcomes[d['id']] = Outcome.fromJson(d);
+      case 'extract':
+        final rid = d['rid'] as String;
+        // Values are fixed once every extractor has finished, so later
+        // discussion cannot change the independent extraction.
+        if (extractionComplete(rid)) return;
+        _put(extracts.putIfAbsent(rid, () => {}).putIfAbsent(e.actor, () => {}),
+            d['vals'] ?? const {});
+        if (d['done'] == true) extractDone.putIfAbsent(rid, () => {}).add(e.actor);
+        if (d['done'] == false) extractDone[rid]?.remove(e.actor);
+      case 'manual':
+        final id = d['id'] as String;
+        if (d['off'] == true) {
+          manual.remove(id);
+          manualVals.remove(id);
+        } else {
+          manual[id] = Rec(id: id, title: d['title'], authors: d['title'], year: d['year'] ?? '');
+          _put(manualVals.putIfAbsent(id, () => {}), d['vals'] ?? const {});
+        }
+      case 'reopen':
+        extractDone.remove(d['rid']);
+        settled.remove(d['rid']);
+      case 'settle':
+        if (!canSettle(e.actor) || !extractionComplete(d['rid'])) return;
+        _put(settled.putIfAbsent(d['rid'], () => {}), d['vals']);
+      case 'ai':
+        ai[d['stage']]![d['rid']] = AiNote(d['value'], d['reason'] ?? '',
+            d['model'] ?? '', e.ts);
+      case 'drive':
+        sheetId = d['sheet'];
+        folderId = d['folder'];
     }
+  }
+
+  static void _put(Map<String, String> m, Map vals) => vals.forEach((k, v) =>
+      v == null || '$v'.trim().isEmpty ? m.remove(k) : m[k] = '$v'.trim());
+
+  // ---- extraction -------------------------------------------------------
+
+  /// Included at full text, counting linked reports once.
+  List<String> get includedStudies => _memo('incStudies', () => [
+        for (final id in pool(ft))
+          if (status(ft, id) == Status.include && !study.containsKey(id)) id,
+        ...manual.keys,
+      ]);
+
+  Rec rec(String rid) => manual[rid] ?? unique[rid] ?? records[rid]!;
+
+  /// Records entered after screening, so the flow diagram is not complete.
+  bool get startedLate => _start.isNotEmpty || manual.isNotEmpty;
+
+  bool extractionComplete(String rid) =>
+      (extractDone[rid]?.length ?? 0) >= extractors;
+  bool canSettle(String who) =>
+      _isAdmin(who) || stages[ft]!.resolvers.contains(who);
+
+  static bool _same(String a, String b) {
+    final x = double.tryParse(a), y = double.tryParse(b);
+    if (x != null && y != null) return x == y;
+    return a.toLowerCase() == b.toLowerCase();
+  }
+
+  /// Keys on which finished extractors differ and nobody has settled yet.
+  List<String> disputed(String rid) {
+    if (!extractionComplete(rid)) return const [];
+    final sets = [for (final a in extractDone[rid]!) extracts[rid]?[a] ?? const <String, String>{}];
+    return [
+      for (final k in {for (final m in sets) ...m.keys})
+        if (!(settled[rid]?.containsKey(k) ?? false) &&
+            !k.startsWith('rs:') && // written reasons may differ
+            sets.any((m) => !_same(m[k] ?? '', sets.first[k] ?? '')))
+          k
+    ];
+  }
+
+  /// The settled value, or the value on which all extractors agree.
+  String? agreed(String rid, String key) {
+    if (manual.containsKey(rid)) return manualVals[rid]?[key];
+    final s = settled[rid]?[key];
+    if (s != null) return s;
+    if (!extractionComplete(rid)) return null;
+    final all = [for (final a in extractDone[rid]!) extracts[rid]?[a]?[key] ?? ''];
+    return all.every((v) => _same(v, all.first)) && all.first.isNotEmpty ? all.first : null;
   }
 
   // ---- duplicates -------------------------------------------------------
@@ -259,6 +378,8 @@ class Project {
     if (res != null) {
       return res.value == 'include' ? Status.include : Status.exclude;
     }
+    final from = _start[records[rid]?.batch];
+    if (from == 'inc' || (from == 'ft' && stage == ta)) return Status.include;
     final ds = st.decisions[rid]?.values.toList() ?? const <Decision>[];
     if (!complete(stage, rid)) {
       final assigned = st.assigned[rid]?.length ?? 0;
