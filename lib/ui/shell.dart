@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/demo.dart';
 import '../core/importers.dart';
+import '../core/forms.dart';
 import '../core/models.dart';
 import '../io/disk.dart';
 import '../store.dart';
@@ -94,6 +95,16 @@ class Home extends StatelessWidget {
     for (final r in ids) {
       final trial = s.project.unique[r]!.title.contains('trial');
       s.send('decide', {'stage': ta, 'rid': r, 'value': trial ? 'include' : 'exclude'}, actor: other);
+    }
+    // Typed-in studies, so the plots have something to show.
+    final o = Outcome(newId(), 'Sample outcome: stroke', 'RR');
+    s.send('outcome', o.toJson());
+    const n = [(4, 100, 9, 100), (12, 150, 20, 148), (3, 60, 7, 61), (30, 400, 41, 395), (8, 90, 8, 92), (15, 210, 29, 205), (2, 45, 6, 44), (22, 300, 25, 310), (5, 80, 11, 82), (40, 600, 58, 610), (1, 30, 4, 31)];
+    for (final (i, x) in n.indexed) {
+      s.send('manual', {
+        'id': newId(), 'title': 'Made-up study ${i + 1}', 'year': '${2010 + i}',
+        'vals': {o.key('e1'): '${x.$1}', o.key('n1'): '${x.$2}', o.key('e2'): '${x.$3}', o.key('n2'): '${x.$4}'},
+      });
     }
   }
 

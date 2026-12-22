@@ -118,20 +118,30 @@ List<List<String>> summaryRows(Project p) => [
         }()
     ];
 
+/// What the votes show about screening at one stage, or null if none is done.
+String? _screened(Project p, String stage) {
+  final all = p.pool(stage), done = [for (final id in all) if (p.complete(stage, id)) id];
+  if (done.isEmpty) return null;
+  final votes = [for (final id in done) p.stages[stage]!.decisions[id]?.length ?? 0]..sort();
+  final n = votes.first == votes.last ? '${votes.first}' : '${votes.first} to ${votes.last}';
+  final item = stage == ta ? 'title and abstract' : 'full text';
+  final settled = p.stages[stage]!.resolutions.length;
+  return '${n == '1' ? '1 reviewer' : '$n reviewers independently'} screened each $item'
+      '${done.length == all.length ? '' : ' (${done.length} of ${all.length} finished)'}.'
+      '${settled == 0 ? '' : ' $settled conflict${settled == 1 ? ' was' : 's were'} settled by [describe how, for example discussion or a third reviewer].'}';
+}
+
 /// The methods paragraph, written only from what the review recorded.
 List<String> methodsText(Project p) {
   final d = p.docs['protocol'] ?? const <String, String>{};
   final searched = [for (final b in p.batches.values) '${b.source} (${b.date.isEmpty ? 'date not recorded' : b.date})'];
-  final n = p.reviewers == 1 ? 'One reviewer' : p.reviewers == 2 ? 'Two reviewers' : '${p.reviewers} reviewers';
   final k = [for (final s in [ta, ft]) for (final a in agreement(p, s)) if (a.kappa != null) '${a.kappa!.toStringAsFixed(2)} (${stageName[s]!.toLowerCase()})'];
   final models = {for (final a in [...p.ai[ta]!.values, ...p.ai[ft]!.values]) a.model};
   return [
     d['registry'] == null ? 'The review was not registered, or the registration has not been recorded.' : 'The review was registered: ${d['registry']}.',
     if (searched.isNotEmpty) 'We searched ${searched.join(', ')}.',
-    if (p.manual.isEmpty || p.records.isNotEmpty)
-      '$n${p.reviewers == 1 ? '' : ' independently'} screened each title and abstract and each full text. '
-          '${p.stages[ft]!.resolvers.isEmpty ? 'Conflicts were settled by discussion.' : 'Conflicts were settled by a reviewer who had not voted on that article.'}'
-          '${k.isEmpty ? '' : ' Cohen\'s kappa was ${k.join(', ')}.'}',
+    for (final s in [ta, ft]) ?_screened(p, s),
+    if (k.isNotEmpty) 'Cohen\'s kappa was ${k.join(', ')}.',
     if (p.extractDone.isNotEmpty) '${p.extractors == 1 ? 'One reviewer' : '${p.extractors} reviewers independently'} extracted data and assessed risk of bias.',
     if (p.manual.isNotEmpty) 'Data for ${p.manual.length} studies were entered directly for meta-analysis.',
     for (final o in p.outcomes.values) '${o.name}: ${measureNames[o.measure]!.toLowerCase()}. ${modelText(o)}',

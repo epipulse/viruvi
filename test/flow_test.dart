@@ -93,6 +93,17 @@ void main() {
     }
   });
 
+  test('two funnel plots in one page do not share a clip area', () {
+    final (p, send) = review(0);
+    final ids = <String>{};
+    for (final o in ['a', 'b']) {
+      send('A', 'outcome', Outcome(o, o, 'GEND').toJson());
+      send('A', 'manual', {'id': 'm', 'title': 'x', 'vals': {'o:$o:est': '1', 'o:$o:lo': '0', 'o:$o:hi': '2'}});
+      ids.add(RegExp('clipPath id="([^"]+)"').firstMatch(funnelSvg(analyse(p, p.outcomes[o]!)))![1]!);
+    }
+    expect(ids.length, 2);
+  });
+
   test('starting late keeps earlier stages settled', () {
     final (p, send) = review(2, 'ft');
     expect(p.pool(ft).length, 2);
@@ -111,6 +122,9 @@ void main() {
     send('B', 'decide', {'stage': ta, 'rid': 'r0', 'value': 'include'});
     send('A', 'decide', {'stage': ta, 'rid': 'r1', 'value': 'include'});
     send('A', 'resolve', {'stage': ta, 'rid': 'r0', 'value': 'include'});
+    final text = methodsText(p).join(' ');
+    expect(text, contains('2 reviewers independently screened each title and abstract (1 of 3 finished). 1 conflict was settled'));
+    expect(text.contains('full text'), false, reason: 'no full text was screened');
     final x = performance(p, ta, p.authors['A']!);
     expect([x.assigned, x.done, x.left, x.include, x.exclude, x.conflicts, x.changed, x.agreed, x.compared], [3, 2, 1, 1, 1, 1, 1, 0, 1]);
     final t = decisionTable(p, ta), h = t.first;

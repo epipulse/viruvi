@@ -8,6 +8,7 @@ import '../core/models.dart';
 import '../core/report.dart';
 import '../core/search.dart';
 import '../io/ai_client.dart';
+import '../io/disk.dart';
 import '../store.dart';
 import '../sync.dart';
 import 'common.dart';
@@ -273,7 +274,7 @@ class _AiPageState extends State<AiPage> {
     final acc = aiAccuracy(p, stage);
     return PageBody('AI', 'AI can suggest a decision with a reason. It is never counted as a reviewer and never excludes an article.', [
       Text('Your AI', style: t),
-      const Text('This setup stays on this device. Your key is stored encrypted and is never shared with co-authors.'),
+      const Text(isDemo ? 'In this demo the setup is forgotten when you close the page.' : 'This setup stays on this device. Your key is stored encrypted and is never shared with co-authors.'),
       const SizedBox(height: 12),
       Align(
         alignment: Alignment.centerLeft,

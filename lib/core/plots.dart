@@ -25,6 +25,19 @@ List<double> ticks(double lo, double hi) {
   return [for (var i = (lo / step).ceil(); i * step <= hi + 1e-12; i++) i * step];
 }
 
+/// Round numbers for an effect axis, with where each one goes.
+List<(double, String)> _marks(Outcome o, double left, double right) => o.ratio
+      ? [
+          for (final v in [.001, .002, .005, .01, .02, .05, .1, .2, .5, .8, 1, 1.25, 2, 5, 10, 20, 50, 100, 200, 500, 1000])
+            if (log(v) >= left && log(v) <= right) (log(v), '$v')
+        ]
+      : o.measure == 'PLO'
+          ? [
+              for (final v in [.001, .005, .01, .05, .1, .2, .3, .5, .7, .8, .9, .95, .99])
+                if (log(v / (1 - v)) >= left && log(v / (1 - v)) <= right) (log(v / (1 - v)), '$v')
+            ]
+          : [for (final v in ticks(left, right)) (v, v.toStringAsFixed((right - left) < .5 ? 3 : (right - left) < 5 ? 1 : 0))];
+
 /// Everything about a plot that can be changed. Kept as text so it can be
 /// shared with the review; blanks use the defaults.
 class PlotStyle {
@@ -162,17 +175,7 @@ String forestSvg(Analysis a, [PlotStyle st = const PlotStyle()]) {
   if (null_ != null && null_ >= left && null_ <= right) b.write(_l(x(null_), top, x(null_), bottom));
   if (st.on('overall') && st.on('pooledLine') && r.y >= left && r.y <= right) b.write(_l(x(r.y), top, x(r.y), bottom, dash: true));
   b.write(_l(x0, bottom, x1, bottom));
-  final marks = o.ratio
-      ? [
-          for (final v in [.001, .002, .005, .01, .02, .05, .1, .2, .5, .8, 1, 1.25, 2, 5, 10, 20, 50, 100, 200, 500, 1000])
-            if (log(v) >= left && log(v) <= right) (log(v), '$v')
-        ]
-      : o.measure == 'PLO'
-          ? [
-              for (final v in [.001, .005, .01, .05, .1, .2, .3, .5, .7, .8, .9, .95, .99])
-                if (log(v / (1 - v)) >= left && log(v / (1 - v)) <= right) (log(v / (1 - v)), '$v')
-            ]
-          : [for (final v in ticks(left, right)) (v, v.toStringAsFixed((right - left) < .5 ? 3 : (right - left) < 5 ? 1 : 0))];
+  final marks = _marks(o, left, right);
   // The no-effect mark is kept; others give way when space is short.
   final used = <double>[];
   for (final (v, s) in [...marks.where((m) => m.$1 == 0), ...marks.where((m) => m.$1 != 0)]) {
@@ -185,8 +188,8 @@ String forestSvg(Analysis a, [PlotStyle st = const PlotStyle()]) {
   y = bottom + 40 * k;
   if (null_ != null && st.on('favours')) {
     final (l, rr) = o.lowerIsBetter ? ('Favours intervention', 'Favours comparator') : ('Favours comparator', 'Favours intervention');
-    b.write(t(x(null_) - 8, y, '← ${st.text('leftText', l)}', a: 'end', size: small));
-    b.write(t(x(null_) + 8, y, '${st.text('rightText', rr)} →', size: small));
+    b.write(t(x(null_) - 8, y, st.text('leftText', l), a: 'end', size: small));
+    b.write(t(x(null_) + 8, y, st.text('rightText', rr), size: small));
     y += 22 * k;
   }
   if (st.on('stats')) {
@@ -214,6 +217,8 @@ String modelText(Outcome o) => switch (o.model) {
 String funnelSvg(Analysis a, [PlotStyle st = const PlotStyle()]) {
   final r = a.pooled, es = a.effects, o = a.o;
   if (r == null) return _svg(400, 40, _t(10, 25, 'No data'));
+  // Unique, because a report puts several plots in one page.
+  final clip = 'area-${o.id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '')}-${st.size.round()}';
   final fs = st.size, k = fs / 13;
   final title = st.text('funnelTitle', '');
   final x0 = 70.0 * k, x1 = 570.0 * k, y0 = title.isEmpty ? 20.0 * k : 50.0 * k, y1 = y0 + 340 * k;
@@ -227,7 +232,7 @@ String funnelSvg(Analysis a, [PlotStyle st = const PlotStyle()]) {
   double y(double se) => y0 + se / seMax * (y1 - y0);
   final b = StringBuffer();
   if (title.isNotEmpty) b.write(_t((x0 + x1) / 2, 28 * k, title, a: 'middle', b: true, size: fs + 3));
-  b.write('<defs><clipPath id="area"><rect x="$x0" y="$y0" width="${x1 - x0}" height="${y1 - y0}"/></clipPath></defs><g clip-path="url(#area)">');
+  b.write('<defs><clipPath id="$clip"><rect x="$x0" y="$y0" width="${x1 - x0}" height="${y1 - y0}"/></clipPath></defs><g clip-path="url(#$clip)">');
   if (contour) {
     // Shaded by significance around no effect: p above 0.1, 0.05 to 0.1, 0.01 to 0.05.
     b.write('<rect x="$x0" y="$y0" width="${x1 - x0}" height="${y1 - y0}" fill="#EFEFEF"/>');
@@ -247,8 +252,11 @@ String funnelSvg(Analysis a, [PlotStyle st = const PlotStyle()]) {
     if (st.on('names', false)) b.write(_t(x(e.y) + rad + 3, y(sqrt(e.v)) + 4, e.label, size: fs - 3));
   }
   b.write('</g>${_l(x0, y1, x1, y1)}${_l(x0, y0, x0, y1)}');
-  for (final v in ticks(left, right)) {
-    b.write(_t(x(v), y1 + 20 * k, fmt(shown(o, v)), a: 'middle', size: fs - 1));
+  final used = <double>[];
+  for (final (v, s) in _marks(o, left, right)) {
+    if (used.any((u) => (u - x(v)).abs() < 34 * k)) continue;
+    used.add(x(v));
+    b.write('${_l(x(v), y1, x(v), y1 + 5)}${_t(x(v), y1 + 20 * k, s, a: 'middle', size: fs - 1)}');
   }
   for (final s in ticks(0, seMax)) {
     b.write(_t(x0 - 8, y(s) + 4, fmt(s), a: 'end', size: fs - 1));
