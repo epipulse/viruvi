@@ -84,7 +84,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
       - env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --generate-notes
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Viruvi $GITHUB_REF_NAME (test release)" --notes "Test release. Google sign-in, AI and Wi-Fi sharing have not yet been tried on many devices, so keep a share file as a backup. Windows: run the installer; Windows may warn about an unknown publisher. Android: open the APK and allow installing from this source. Please report problems under Issues."
 
   pages:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
